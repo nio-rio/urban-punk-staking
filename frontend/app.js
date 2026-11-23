@@ -533,3 +533,16 @@ setInterval(async () => {
     $('pending').textContent = fmt(pending) + ' SOHO';
   } catch {}
 }, 5000);
+
+// Wink animation — swap the bottom-right character to a wink frame every few seconds.
+(function () {
+  const img = document.querySelector('.punk-character');
+  if (!img) return;
+  const NORMAL = './punk-character.png';
+  const WINK = './punk-character-wink.png';
+  new Image().src = WINK; // preload so the swap is instant (no flash)
+  setInterval(() => {
+    img.src = WINK;
+    setTimeout(() => { img.src = NORMAL; }, 180);
+  }, 5000);
+})();
