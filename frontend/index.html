@@ -148,6 +148,8 @@
 
     /* ---- header ---- */
     header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+    .header-actions { display: flex; gap: 10px; flex-shrink: 0; }
+    #disconnect[hidden] { display: none; }
     .brand-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     .brand { font-size: 40px; font-weight: 900; letter-spacing: -0.02em; line-height: 0.95; text-transform: uppercase; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9); }
     .brand a { color: var(--ink); text-decoration: none; }
@@ -602,7 +604,10 @@
         <p class="tagline">They are late. They are uninvited. They crashed the party.</p>
         <div class="dpf">Decentralized Punk-in Finance<span class="dpf-dot"></span></div>
       </div>
-      <button id="connect">Connect Wallet</button>
+      <div class="header-actions">
+        <button id="connect">Connect Wallet</button>
+        <button id="disconnect" class="ghost" hidden>Disconnect</button>
+      </div>
     </header>
 
     <div class="hero-stats">

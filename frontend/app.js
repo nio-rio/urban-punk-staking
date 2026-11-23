@@ -76,18 +76,22 @@ function walletLabel(wallet) {
 function getProvider(wallet) {
   const p = window.ethereum;
   const providers = (p && p.providers) || [];
+  const fromProviders = (pred) => providers.find(pred) || null;
   switch (wallet) {
     case 'metamask':
       if (p && p.isMetaMask) return p;
-      return providers.find((x) => x.isMetaMask) || null;
+      return fromProviders((x) => x.isMetaMask);
     case 'coinbase':
       if (window.coinbaseWalletExtension) return window.coinbaseWalletExtension;
-      return providers.find((x) => x.isCoinbaseWallet) || null;
+      if (p && p.isCoinbaseWallet) return p;
+      return fromProviders((x) => x.isCoinbaseWallet);
     case 'rabby':
-      return providers.find((x) => x.isRabby) || null;
+      if (p && p.isRabby) return p;
+      return fromProviders((x) => x.isRabby);
     case 'trustwallet':
       if (window.trustwallet) return window.trustwallet;
-      return providers.find((x) => x.isTrust || x.isTrustWallet) || null;
+      if (p && (p.isTrust || p.isTrustWallet)) return p;
+      return fromProviders((x) => x.isTrust || x.isTrustWallet);
     default:
       return null;
   }
@@ -132,7 +136,7 @@ async function doConnect(provider) {
           }],
         });
       } catch (addErr) {
-        return setMsg('Wrong network — add Sepolia (chain 11155111) to your wallet and retry.', 'err');
+        return setMsg('Wrong network — please switch to Ethereum mainnet (chain ID 1) in your wallet and retry.', 'err');
       }
     }
   }
@@ -145,9 +149,50 @@ async function doConnect(provider) {
   soho = SOHO !== ZERO ? new ethers.Contract(SOHO, SOHO_ABI, signer) : null;
   staking = STAKING !== ZERO ? new ethers.Contract(STAKING, STAKING_ABI, signer) : null;
 
-  $('addr').textContent = account.slice(0, 6) + '…' + account.slice(-4);
-  $('connect').textContent = 'Connected';
+  const short = account.slice(0, 6) + '…' + account.slice(-4);
+  $('addr').textContent = short;
+  $('connect').textContent = short;
+  $('disconnect').hidden = false;
+  bindAccountEvents(provider);
   await refresh();
+}
+
+function bindAccountEvents(provider) {
+  if (!provider || !provider.on) return;
+  provider.on('accountsChanged', (accounts) => {
+    if (!accounts || accounts.length === 0) {
+      disconnect();
+    } else if (account && accounts[0].toLowerCase() !== account.toLowerCase()) {
+      location.reload();
+    }
+  });
+  provider.on('chainChanged', () => location.reload());
+}
+
+function disconnect() {
+  account = null;
+  signer = null;
+  upo = null;
+  soho = null;
+  staking = null;
+  ownedIds = [];
+  stakedIds = [];
+  activeProvider = null;
+  $('connect').textContent = 'Connect Wallet';
+  $('disconnect').hidden = true;
+  $('addr').textContent = '—';
+  $('soho').textContent = '0';
+  $('staked').textContent = '0';
+  $('pending').textContent = '0 SOHO';
+  $('nft-count').textContent = '';
+  $('nft-status').textContent = '';
+  $('nfts').innerHTML = '';
+  const sa = $('stake-all');
+  if (sa) { sa.textContent = 'Stake all (0)'; sa.disabled = true; }
+  const ua = $('unstake-all');
+  if (ua) { ua.textContent = 'Unstake all (0)'; ua.disabled = true; }
+  if ($('nft-filter')) $('nft-filter').style.display = 'none';
+  setMsg('Disconnected', 'ok');
 }
 
 async function refresh() {
@@ -455,7 +500,11 @@ async function loadProtocolStats() {
 }
 loadProtocolStats();
 
-$('connect').addEventListener('click', openWalletModal);
+$('connect').addEventListener('click', () => {
+  if (account) return; // already connected — use the Disconnect button
+  openWalletModal();
+});
+$('disconnect').addEventListener('click', disconnect);
 $('wallet-close').addEventListener('click', closeWalletModal);
 $('wallet-backdrop').addEventListener('click', closeWalletModal);
 document.querySelectorAll('.wallet-item').forEach((el) => {
