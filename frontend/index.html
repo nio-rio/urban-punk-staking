@@ -147,8 +147,8 @@
     }
 
     /* ---- header ---- */
-    header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-    .header-actions { display: flex; gap: 10px; flex-shrink: 0; }
+    header { position: relative; }
+    .header-actions { position: absolute; top: 0; right: 0; display: flex; gap: 10px; }
     #disconnect[hidden] { display: none; }
     .brand-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     .brand { font-size: 40px; font-weight: 900; letter-spacing: -0.02em; line-height: 0.95; text-transform: uppercase; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9); }
