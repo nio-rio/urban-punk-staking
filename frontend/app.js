@@ -61,6 +61,8 @@ function fmt(v) {
 function openWalletModal() {
   $('wallet-modal').classList.add('open');
   $('wallet-modal').setAttribute('aria-hidden', 'false');
+  // Re-request EIP-6963 announcements in case a wallet injected late.
+  window.dispatchEvent(new Event('eip6963:requestProvider'));
 }
 
 function closeWalletModal() {
@@ -73,25 +75,71 @@ function walletLabel(wallet) {
   return map[wallet] || wallet;
 }
 
-function getProvider(wallet) {
+// ---------------------------------------------------------------------------
+// Multi-wallet detection.
+//
+// When several wallet extensions are installed they ALL inject into the page,
+// and most set `isMetaMask: true` to masquerade as MetaMask for dApp
+// compatibility. So `isMetaMask` alone is not a reliable test — the trustworthy
+// signals are each wallet's own distinct flag, or EIP-6963's reverse-DNS id.
+// We collect every provider we can see (EIP-6963 announcements, the legacy
+// `window.ethereum.providers` array, and the singletons) and match each wallet
+// by its own flag, excluding masqueraders.
+// ---------------------------------------------------------------------------
+
+const eip6963Providers = new Map(); // rdns -> provider
+
+window.addEventListener('eip6963:announceProvider', (event) => {
+  const d = event.detail || {};
+  if (d.info && d.info.rdns && d.provider) eip6963Providers.set(d.info.rdns, d.provider);
+});
+// Ask installed wallets to announce themselves (EIP-6963 multi-wallet discovery).
+window.dispatchEvent(new Event('eip6963:requestProvider'));
+
+function isMetaMask(p) {
+  return (
+    !!p &&
+    p.isMetaMask === true &&
+    !p.isCoinbaseWallet &&
+    !p.isRabby &&
+    !p.isTrust &&
+    !p.isTrustWallet &&
+    !p.isOKXWallet &&
+    !p.isBraveWallet &&
+    !p.isPhantom &&
+    !p.isRainbow
+  );
+}
+
+function collectProviders() {
+  const seen = new Set();
+  const list = [];
+  const add = (x) => { if (x && !seen.has(x)) { seen.add(x); list.push(x); } };
+  eip6963Providers.forEach(add);
   const p = window.ethereum;
-  const providers = (p && p.providers) || [];
-  const fromProviders = (pred) => providers.find(pred) || null;
+  if (p && p.providers) p.providers.forEach(add);
+  add(p);
+  add(window.coinbaseWalletExtension);
+  add(window.trustwallet);
+  return list;
+}
+
+function getProvider(wallet) {
+  const all = collectProviders();
+  const find = (pred) => all.find(pred) || null;
   switch (wallet) {
     case 'metamask':
-      if (p && p.isMetaMask) return p;
-      return fromProviders((x) => x.isMetaMask);
+      return eip6963Providers.get('io.metamask') || find(isMetaMask);
     case 'coinbase':
-      if (window.coinbaseWalletExtension) return window.coinbaseWalletExtension;
-      if (p && p.isCoinbaseWallet) return p;
-      return fromProviders((x) => x.isCoinbaseWallet);
+      return eip6963Providers.get('com.coinbase.wallet') ||
+        window.coinbaseWalletExtension ||
+        find((x) => x.isCoinbaseWallet);
     case 'rabby':
-      if (p && p.isRabby) return p;
-      return fromProviders((x) => x.isRabby);
+      return eip6963Providers.get('io.rabby') || find((x) => x.isRabby);
     case 'trustwallet':
-      if (window.trustwallet) return window.trustwallet;
-      if (p && (p.isTrust || p.isTrustWallet)) return p;
-      return fromProviders((x) => x.isTrust || x.isTrustWallet);
+      return eip6963Providers.get('com.trustwallet.app') ||
+        window.trustwallet ||
+        find((x) => x.isTrust || x.isTrustWallet);
     default:
       return null;
   }
